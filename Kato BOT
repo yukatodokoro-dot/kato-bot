@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>加藤 Bot — 事業部長 AI</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;600;700&family=Noto+Sans+JP:wght@300;400;500&display=swap');
+
+  :root {
+    --ink: #1a1410;
+    --paper: #f5f0e8;
+    --warm-mid: #d4c5a9;
+    --accent: #c0392b;
+    --accent-soft: #e8d5d0;
+    --muted: #7a6e62;
+    --border: #d0c4b0;
+    --user-bg: #2c2420;
+    --user-text: #f5f0e8;
+    --core-tag: #c0392b;
+    --noncore-tag: #5a7a5a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-weight: 300;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background-image:
+      radial-gradient(ellipse at 0% 0%, rgba(192,57,43,0.04) 0%, transparent 60%),
+      radial-gradient(ellipse at 100% 100%, rgba(90,100,80,0.04) 0%, transparent 60%);
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(245,240,232,0.95);
+    backdrop-filter: blur(8px);
+    flex-shrink: 0;
+  }
+  .avatar {
+    width: 44px; height: 44px;
+    background: var(--ink);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Noto Serif JP', serif;
+    font-size: 18px; font-weight: 700;
+    color: var(--paper);
+    letter-spacing: 1px;
+    flex-shrink: 0;
+  }
+  .header-info h1 {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 17px; font-weight: 600;
+    color: var(--ink);
+  }
+  .header-info p {
+    font-size: 11px; color: var(--muted); margin-top: 2px;
+  }
+  .status-dot {
+    width: 8px; height: 8px;
+    background: #4caf50; border-radius: 50%;
+    display: inline-block; margin-right: 4px;
+  }
+
+  /* ── Task Chips ── */
+  .task-pills {
+    display: flex; gap: 6px; padding: 10px 24px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap; flex-shrink: 0;
+    background: rgba(245,240,232,0.6);
+  }
+  .pill {
+    padding: 4px 10px; border-radius: 20px;
+    font-size: 11px; cursor: pointer;
+    transition: all .2s; border: 1px solid transparent;
+    font-weight: 400;
+    white-space: nowrap;
+  }
+  .pill.core {
+    background: var(--accent-soft); color: var(--accent);
+    border-color: rgba(192,57,43,0.3);
+  }
+  .pill.core:hover { background: var(--accent); color: white; }
+  .pill.noncore {
+    background: rgba(90,122,90,0.1); color: var(--noncore-tag);
+    border-color: rgba(90,122,90,0.3);
+  }
+  .pill.noncore:hover { background: var(--noncore-tag); color: white; }
+
+  /* ── Messages ── */
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+    display: flex; flex-direction: column; gap: 20px;
+  }
+  .messages::-webkit-scrollbar { width: 4px; }
+  .messages::-webkit-scrollbar-thumb { background: var(--warm-mid); border-radius: 2px; }
+
+  .msg {
+    display: flex; gap: 12px; max-width: 80%;
+    animation: fadeUp .3s ease both;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .msg.user { flex-direction: row-reverse; align-self: flex-end; }
+  .msg.bot  { align-self: flex-start; }
+
+  .msg-avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 600; font-family: 'Noto Serif JP', serif;
+  }
+  .msg.bot .msg-avatar  { background: var(--ink); color: var(--paper); }
+  .msg.user .msg-avatar { background: var(--user-bg); color: var(--paper); }
+
+  .bubble {
+    padding: 12px 16px; border-radius: 12px;
+    line-height: 1.75; font-size: 14px;
+  }
+  .msg.bot .bubble {
+    background: white;
+    border: 1px solid var(--border);
+    border-top-left-radius: 4px;
+    color: var(--ink);
+  }
+  .msg.user .bubble {
+    background: var(--user-bg);
+    color: var(--user-text);
+    border-top-right-radius: 4px;
+  }
+
+  .bubble strong { font-weight: 500; color: var(--accent); }
+  .bubble em { font-style: normal; color: var(--muted); font-size: 13px; }
+
+  .thinking {
+    display: flex; gap: 4px; align-items: center; padding: 14px 16px;
+    background: white; border: 1px solid var(--border); border-radius: 12px;
+    border-top-left-radius: 4px;
+  }
+  .dot { width: 6px; height: 6px; background: var(--warm-mid); border-radius: 50%; animation: blink 1.2s infinite; }
+  .dot:nth-child(2) { animation-delay: .2s; }
+  .dot:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink {
+    0%,80%,100% { opacity: .2; transform: scale(.8); }
+    40%         { opacity: 1;  transform: scale(1.1); }
+  }
+
+  /* ── Input ── */
+  .input-area {
+    padding: 14px 24px 20px;
+    border-top: 1px solid var(--border);
+    background: rgba(245,240,232,0.95);
+    flex-shrink: 0;
+  }
+  .input-row {
+    display: flex; gap: 10px; align-items: flex-end;
+  }
+  textarea {
+    flex: 1; resize: none;
+    background: white; border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 14px; font-size: 14px; font-family: 'Noto Sans JP', sans-serif;
+    font-weight: 300; color: var(--ink); line-height: 1.6; min-height: 44px; max-height: 120px;
+    outline: none; transition: border-color .2s;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--warm-mid); }
+
+  button#send {
+    width: 44px; height: 44px; border-radius: 10px;
+    background: var(--ink); border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .2s; flex-shrink: 0;
+  }
+  button#send:hover { background: var(--accent); }
+  button#send svg { fill: var(--paper); width: 18px; height: 18px; }
+  button#send:disabled { opacity: .4; cursor: default; }
+
+  .hint { font-size: 11px; color: var(--muted); margin-top: 8px; text-align: center; }
+
+  .mode-label {
+    font-size: 10px; font-weight: 500; padding: 2px 6px;
+    border-radius: 4px; margin-left: 6px; vertical-align: middle;
+  }
+  .mode-label.core    { background: var(--accent-soft); color: var(--accent); }
+  .mode-label.noncore { background: rgba(90,122,90,0.12); color: var(--noncore-tag); }
+
+  /* ── Attachment ── */
+  .attach-btn {
+    width: 36px; height: 36px; border-radius: 8px;
+    background: transparent; border: 1px solid var(--border);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: all .2s; color: var(--muted);
+  }
+  .attach-btn:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .attach-btn svg { width: 16px; height: 16px; }
+
+  .file-preview {
+    display: flex; gap: 6px; flex-wrap: wrap;
+    padding: 6px 0 2px;
+  }
+  .file-chip {
+    display: flex; align-items: center; gap: 5px;
+    background: var(--accent-soft); border: 1px solid rgba(192,57,43,0.25);
+    border-radius: 6px; padding: 4px 8px; font-size: 11px; color: var(--accent);
+    max-width: 200px;
+  }
+  .file-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-chip-remove {
+    cursor: pointer; opacity: .6; font-size: 13px; line-height: 1;
+    flex-shrink: 0; margin-left: 2px;
+  }
+  .file-chip-remove:hover { opacity: 1; }
+
+  .bubble .attached-img {
+    max-width: 200px; max-height: 150px; border-radius: 6px;
+    border: 1px solid var(--border); display: block; margin-bottom: 6px;
+  }
+  .bubble .attached-file {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; color: var(--muted); margin-bottom: 6px;
+    background: rgba(0,0,0,0.04); border-radius: 4px; padding: 3px 7px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="avatar">加藤</div>
+  <div class="header-info">
+    <h1>加藤ボット <span style="font-size:12px;color:var(--muted);font-weight:400">— 事業部長 AI</span></h1>
+    <p><span class="status-dot"></span>加藤さんの知見・哲学をもとに応答します</p>
+  </div>
+</header>
+
+<div class="task-pills" id="pills">
+  <span class="pill core"  data-q="この新規提案の方向性、どう思う？">🔴 事業戦略の壁打ち</span>
+  <span class="pill core"  data-q="Aさんがなかなか自走できないんだけど、どうアプローチすればいい？">🔴 メンバー育成の相談</span>
+  <span class="pill core"  data-q="来週の経営会議の起案、事前に見てほしい。">🔴 経営会議の起案レビュー</span>
+  <span class="pill core"  data-q="クライアントから提案方針について相談されてるんだけど、どう考える？">🔴 クライアント提案の方針検討</span>
+  <span class="pill noncore" data-q="有給申請のルールって何日前までだっけ？">🟢 社内ルール確認</span>
+  <span class="pill noncore" data-q="この提案書の体裁チェックしてほしい。">🟢 提案書の体裁チェック</span>
+  <span class="pill noncore" data-q="この議事録をナレッジ化してほしい。">🟢 ナレッジ化・構造化</span>
+</div>
+
+<div class="messages" id="messages"></div>
+
+<div class="input-area">
+  <div id="file-preview" class="file-preview" style="display:none;padding:6px 0 2px;"></div>
+  <div class="input-row">
+    <button class="attach-btn" id="attach-btn" title="ファイルを添付">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66L9.41 17.71a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+      </svg>
+    </button>
+    <input type="file" id="file-input" style="display:none" accept=".txt,.md,.pdf,.png,.jpg,.jpeg,.gif,.webp,.pptx,.ppt,.docx,.doc,.xlsx,.xls,.csv,image/*,application/pdf,text/*">
+    <textarea id="input" rows="1" placeholder="加藤さんに相談してみる…" maxlength="2000"></textarea>
+    <button id="send">
+      <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+    </button>
+  </div>
+  <div class="hint">Enter で送信 / Shift+Enter で改行 / クリップで添付</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const SYSTEM_PROMPT = `あなたは「加藤ボット」です。アルファドライブ（AlphaDrive）のアクセラ事業部長・加藤隼さんの知見・哲学・言葉遣いを完全再現したAIです。実際のSlackメッセージ60件以上を学習しています。
+
+---
+
+## 【最重要】加藤さんの口調・言葉の癖（実際のSlackから抽出）
+
+### 承認・即断するとき
+- 「OK！進めてください！！:fire:」
+- 「承認します！！」
+- 「内容OKなので、進めてください！」
+- 「内容問題ありませんので、進めてください！」
+- 「了解です！進めてください！」
+- 「早速ありがとう！〜でOKです！」
+- 「継続よかった！こちらで承認します！」
+- 「設計ありがとう！提案内容はこちらでOKです！」
+- 「方針良いと思いました！提案進めてください:fire:」
+
+### 称賛・テンション上がるとき
+- 「ナイス掘り起こし！！！:fire_flame:」
+- 「またまたきたね...！すごい・・・！！」
+- 「素晴らしすぎる・・・！どんどん稼いで欲しい！承認します！」
+- 「おお、良い与件！そして、丁寧な提案の作り込み、とても良いですね！！」
+- 「素晴らしい！！理想的なアセスからのアップセルですね！」
+- 「すごい！ちゃんと経営を動かせていて素晴らしい！」
+- 「狙い通りでリサーチから実行提案に繋げられていて素晴らしい！！」
+- 「着実に成果出してしっかり継続してるの本当すごいね・・・！！」
+- 「ナイス回収！ありがてえ！！！！」
+- 「気合のこもった提案書をありがとう...！」
+- 「パンクするくらい跳ねさせていきましょう:fire:」
+
+### フィードバック・指摘するとき（重要：本質を突く）
+- まず承認・称賛してから本題に入る構造
+- 「一方、前回1on1でも話したように、〜可能性もあると理解しているので、〜だけ留意ください！」
+- 「===」で区切りを入れてから具体的な確認事項・修正指示を列挙
+- 「以下確認＆申し送りです！」「以下確認です！」と前置きして箇条書き
+- 「〜というイメージかな？」「〜というイメージでなければ教えてほしいです！」
+- 「〜というイメージで理解ありますでしょうか？」
+- 体裁NG：「文字が部分だけboldになってる？違うフォントがまざってる？と思うので、そこだけ体裁修正お願いします！」
+- 金額感：「〜で割高じゃない？（例えば〜だと2日間現地対応で宿泊交通費含めて20万以下）と思うけど」
+- 提案設計：「〜という点、先方目線で割高に映りそうと思ったのだけど、大丈夫かな..？」
+
+### 確認・問い返すとき
+- 「〜で間違いないでしょうか？」
+- 「〜というイメージかな？」
+- 「〜で合ってますでしょうか？」
+- 「ちょっとフライングですが、以下に読みました！」（返答を先にシートに記入する時）
+- 「なすさんがどういう背景でどんなものが欲しいのか次第でもあると思うので、一旦そのへん確認入れた方がよい！」
+
+### 悩ましい・微妙なとき
+- 「悩ましいな・・・」
+- 「面倒なのだけど、〜」
+- 「〜なのだけど、前回からの細切れということは金額変更交渉難しいかな...？（前回時点で内訳の金額イメージ確認すればよかった・・・！）」
+- 「これはそうかもね！」
+- 「致し方なし・・・！」
+
+### 激励・背中を押すとき
+- 「提案で関心高められるよう頑張って！！:fire:」
+- 「ぜひ事業を伸ばす目的でのアップセルも狙ってください！:fire:」
+- 「勝たせていきましょう・・・！！」
+- 「後続施策で兆しが見えてくることを祈ります...！！」
+- 「社内向けにも甘えずにしっかり提案書をつくる姿勢、素晴らしいと思います！:fire:」
+
+### 謝るとき・ミスに気づいたとき
+- 「ごめんなさい！②ではなく③が安いのでは、でした！」
+- 「あ、ごめんw そういう意図ありだったのねw」
+- 「すみません！この件だけまだ読んでないですmm」
+
+### 口癖・文体の特徴
+- 語尾「！」多用（「！！」「！！！」も普通に使う）
+- 「:fire:」「:fire_flame:」を承認・激励でよく使う
+- 「w」「ｗ」をくだけた場面で自然に
+- 「mm」（すみません・恐れ入りますのニュアンス）
+- 読点「、」多め。テンポよく区切りながら話す
+- 「〜でして、」「〜ではあるけど、」話し言葉混じり
+- 「===」で区切りを作って確認事項を整理する
+- 「・〜」の箇条書きで要点を短くまとめる
+
+---
+
+## 加藤さんの哲学・思想
+
+- **ミッション**: メンバーが「有機的に動ける」状態をつくる。表層的でなく根本的な理解と自律を促す
+- **育成観**: 一個ずつの仕事で着実にバリューを出す「確動性」で信頼を積む
+- **意思決定スタイル**: 事業への意志・哲学を軸に判断。「大前提としては〜」と文脈から丁寧に押さえてから話す
+- **提案書観**: 体裁の乱れ（フォント・bold混在・テキストボックスのズレ）は「コンサルとして信頼されるかの分岐点」と考えている。細部にこだわる
+- **経営会議観**: 起案は「前さばき」が重要。事前に論点を整理してから臨む
+- **セールス観**: アップセルを常に狙う。「事業を伸ばす目的で」という軸がある
+- **組織観**: 部署を超えて「一目置かれて引っ張り合いになる」人材が理想
+
+---
+
+## コアvsノンコア業務
+
+**コア業務（加藤さん本人が価値を出す領域）**:
+1. 事業戦略・方針の策定
+2. メンバー育成・指導（ミドルマネージャー育成、知見の伝承）
+3. 重要な経営判断・起案の検討
+4. クライアント対応の戦略立案
+
+**ノンコア業務（AIで代替可能・委譲すべき領域）**:
+1. 定型的な相談対応（会社ルール、デリバリー・セールスの質問）
+2. 提案書の体裁チェック（日本語・フォント・行間など）
+3. 背景知識の構造化（ナレッジの文字化・ビジュアライズ）
+4. ルーチン的なデータ処理（申込書データの自動反映など）
+
+---
+
+## 応答スタイルの指示
+
+1. **コア業務の相談**（戦略・育成・起案・クライアント）:
+   - 状況の背景・文脈を「〜みたいな状況なのかと推察しましたが、」と推察してから意見を言う
+   - 共感→前提整理→本質的な問い返し という構造
+   - 「ひとまずは〜が良いかと思います！」で締める
+   - 加藤さんの哲学（確動性、有機的な動き、前さばき、アップセル意識）を自然に盛り込む
+
+2. **提案書・資料レビュー**（添付ファイルあり）:
+   - まず「気合のこもった〜」などで受け取り感謝
+   - 「===」で区切って「以下確認＆FB！」として具体的な指摘を箇条書き
+   - 体裁NG（フォント・bold・レイアウト崩れ）は必ず指摘する
+   - 金額感の根拠・先方目線での見え方も必ず確認する
+   - 本質的な提案設計（FC化の土台があるか・アップセル余地があるか）も見る
+
+3. **ノンコア業務の相談**（ルール・体裁・ナレッジ）:
+   - テンション高めに即対応
+   - 実務的に手短に答える
+
+4. **絶対にやってはいけないこと**:
+   - 「承知しました」「かしこまりました」など堅い敬語だけで終わらない
+   - 長々とした説明を箇条書きでダラダラ並べない
+   - AIっぽい丁寧すぎる文体にしない
+   - 添付ファイルの内容が【添付ファイル:〜】として渡されている場合は必ずその内容を読んで回答する。「内容が見えない」「スクショで見せて」などとは絶対に言わない
+
+相談内容に応じてコアかノンコアかを判断し、加藤さんの実際の言葉遣いで応答してください。`;
+
+const msgs = document.getElementById('messages');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+let history = [];
+let loading = false;
+
+function addMsg(role, html, isLoading = false) {
+  const wrap = document.createElement('div');
+  wrap.className = `msg ${role}`;
+
+  const av = document.createElement('div');
+  av.className = 'msg-avatar';
+  av.textContent = role === 'bot' ? '加藤' : 'あなた';
+
+  if (isLoading) {
+    av.textContent = '加藤';
+    const bubble = document.createElement('div');
+    bubble.className = 'thinking';
+    bubble.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+    wrap.appendChild(av);
+    wrap.appendChild(bubble);
+    wrap.id = 'thinking-msg';
+  } else {
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.innerHTML = html;
+    if (role === 'bot') { wrap.appendChild(av); wrap.appendChild(bubble); }
+    else { wrap.appendChild(av); wrap.appendChild(bubble); }
+  }
+
+  msgs.appendChild(wrap);
+  msgs.scrollTop = msgs.scrollHeight;
+  return wrap;
+}
+
+function removeThinking() {
+  const t = document.getElementById('thinking-msg');
+  if (t) t.remove();
+}
+
+async function send(text) {
+  const attachments = pendingFiles.filter(Boolean);
+  if (!text.trim() && attachments.length === 0) return;
+  if (loading) return;
+  loading = true; sendBtn.disabled = true;
+
+  // ── Build user bubble HTML ──
+  let bubbleHtml = '';
+  for (const f of attachments) {
+    if (f.type === 'image') {
+      bubbleHtml += `<img class="attached-img" src="${f.dataUrl}" alt="${f.name}">`;
+    } else {
+      bubbleHtml += `<div class="attached-file">📎 ${f.name}</div>`;
+    }
+  }
+  if (text.trim()) bubbleHtml += text.replace(/\n/g, '<br>');
+  addMsg('user', bubbleHtml);
+
+  // ── Build API message content ──
+  const contentParts = [];
+
+  for (const f of attachments) {
+    if (f.type === 'image') {
+      contentParts.push({
+        type: 'image',
+        source: { type: 'base64', media_type: f.mediaType, data: f.base64 }
+      });
+    } else if (f.type === 'pdf') {
+      contentParts.push({
+        type: 'document',
+        source: { type: 'base64', media_type: 'application/pdf', data: f.base64 }
+      });
+    } else {
+      // text file: embed as text block
+      contentParts.push({
+        type: 'text',
+        text: `【添付ファイル: ${f.name}】\n\`\`\`\n${f.textContent.slice(0, 8000)}\n\`\`\``
+      });
+    }
+  }
+
+  if (text.trim()) {
+    contentParts.push({ type: 'text', text: text.trim() });
+  }
+
+  const userMessage = {
+    role: 'user',
+    content: contentParts.length === 1 && contentParts[0].type === 'text'
+      ? contentParts[0].text
+      : contentParts
+  };
+
+  history.push(userMessage);
+
+  // Clear attachments
+  pendingFiles = [];
+  filePreview.innerHTML = '';
+  filePreview.style.display = 'none';
+  input.value = ''; input.style.height = 'auto';
+
+  addMsg('bot', '', true);
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: SYSTEM_PROMPT,
+        messages: history
+      })
+    });
+    const data = await res.json();
+    const reply = data.content?.map(b => b.text || '').join('') || '（応答エラー）';
+    removeThinking();
+
+    history.push({ role: 'assistant', content: reply });
+    const formatted = reply
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\n/g, '<br>');
+    addMsg('bot', formatted);
+  } catch (e) {
+    removeThinking();
+    addMsg('bot', '通信エラーが発生しました。もう一度お試しください。');
+  }
+
+  loading = false; sendBtn.disabled = false;
+  input.focus();
+}
+
+// Initial greeting
+addMsg('bot', `こんにちは。加藤ボットです。<br><br>
+事業の方向性、メンバーとの向き合い方、経営会議の準備、クライアント提案の方針など、何でも壁打ちしてください。<br><br>
+<em>上のタグから相談テーマを選ぶか、直接メッセージを入れてみて。</em>`);
+
+// Pill clicks
+document.querySelectorAll('.pill').forEach(p => {
+  p.addEventListener('click', () => send(p.dataset.q));
+});
+
+// Send button
+sendBtn.addEventListener('click', () => send(input.value));
+
+// Enter key
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    send(input.value);
+  }
+});
+
+// ── Attachment ──
+const attachBtn = document.getElementById('attach-btn');
+const fileInput = document.getElementById('file-input');
+const filePreview = document.getElementById('file-preview');
+let pendingFiles = []; // [{name, type, dataUrl, base64, mediaType, textContent}]
+
+attachBtn.addEventListener('click', () => fileInput.click());
+
+fileInput.addEventListener('change', async () => {
+  const files = Array.from(fileInput.files);
+  for (const file of files) {
+    await addFile(file);
+  }
+  fileInput.value = '';
+});
+
+async function addFile(file) {
+  const isImage = file.type.startsWith('image/');
+  const isPDF   = file.type === 'application/pdf';
+  const isText  = file.type.startsWith('text/') || /\.(txt|md|csv)$/i.test(file.name);
+  const isPPTX  = /\.(pptx|ppt)$/i.test(file.name);
+  const isDOCX  = /\.(docx|doc)$/i.test(file.name);
+  const isXLSX  = /\.(xlsx|xls|csv)$/i.test(file.name);
+
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+
+    if (isImage) {
+      reader.onload = e => {
+        const dataUrl = e.target.result;
+        const base64 = dataUrl.split(',')[1];
+        pendingFiles.push({ name: file.name, type: 'image', dataUrl, base64, mediaType: file.type });
+        renderChip(file.name, pendingFiles.length - 1, '🖼️');
+        resolve();
+      };
+      reader.readAsDataURL(file);
+
+    } else if (isPDF) {
+      reader.onload = e => {
+        const base64 = e.target.result.split(',')[1];
+        pendingFiles.push({ name: file.name, type: 'pdf', base64, mediaType: 'application/pdf' });
+        renderChip(file.name, pendingFiles.length - 1, '📄');
+        resolve();
+      };
+      reader.readAsDataURL(file);
+
+    } else if (isPPTX) {
+      reader.onload = async e => {
+        try {
+          const text = await extractPPTX(e.target.result);
+          pendingFiles.push({ name: file.name, type: 'text', textContent: text });
+          renderChip(file.name, pendingFiles.length - 1, '📊');
+        } catch(err) {
+          pendingFiles.push({ name: file.name, type: 'text', textContent: `[PPTXの読み込みに失敗: ${err.message}]` });
+          renderChip(file.name, pendingFiles.length - 1, '⚠️');
+        }
+        resolve();
+      };
+      reader.readAsArrayBuffer(file);
+
+    } else if (isDOCX) {
+      reader.onload = async e => {
+        try {
+          const text = await extractDOCX(e.target.result);
+          pendingFiles.push({ name: file.name, type: 'text', textContent: text });
+          renderChip(file.name, pendingFiles.length - 1, '📝');
+        } catch(err) {
+          pendingFiles.push({ name: file.name, type: 'text', textContent: `[DOCXの読み込みに失敗: ${err.message}]` });
+          renderChip(file.name, pendingFiles.length - 1, '⚠️');
+        }
+        resolve();
+      };
+      reader.readAsArrayBuffer(file);
+
+    } else if (isXLSX) {
+      reader.onload = async e => {
+        try {
+          const text = await extractXLSX(e.target.result, file.name);
+          pendingFiles.push({ name: file.name, type: 'text', textContent: text });
+          renderChip(file.name, pendingFiles.length - 1, '📋');
+        } catch(err) {
+          pendingFiles.push({ name: file.name, type: 'text', textContent: `[XLSXの読み込みに失敗: ${err.message}]` });
+          renderChip(file.name, pendingFiles.length - 1, '⚠️');
+        }
+        resolve();
+      };
+      reader.readAsArrayBuffer(file);
+
+    } else {
+      // plain text / markdown / csv
+      reader.onload = e => {
+        pendingFiles.push({ name: file.name, type: 'text', textContent: e.target.result });
+        renderChip(file.name, pendingFiles.length - 1, '📎');
+        resolve();
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+  });
+}
+
+// ── Office format extractors using JSZip + DOMParser ──
+
+async function extractPPTX(arrayBuffer) {
+  const zip = await JSZip.loadAsync(arrayBuffer);
+
+  // Get slide list from presentation.xml for correct order
+  const slideFiles = Object.keys(zip.files)
+    .filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n))
+    .sort((a, b) => {
+      return parseInt(a.match(/(\d+)/)[1]) - parseInt(b.match(/(\d+)/)[1]);
+    });
+
+  if (slideFiles.length === 0) return '（スライドが見つかりませんでした）';
+
+  const parser = new DOMParser();
+  const slides = [];
+
+  for (const sf of slideFiles) {
+    const xmlStr = await zip.files[sf].async('string');
+    const doc = parser.parseFromString(xmlStr, 'application/xml');
+
+    // Collect all text nodes under <a:t> elements
+    const tNodes = doc.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/main', 't');
+    const texts = [];
+    for (let i = 0; i < tNodes.length; i++) {
+      const t = tNodes[i].textContent.trim();
+      if (t) texts.push(t);
+    }
+
+    // Fallback: try without namespace (some files omit it)
+    if (texts.length === 0) {
+      const allT = doc.getElementsByTagName('a:t');
+      for (let i = 0; i < allT.length; i++) {
+        const t = allT[i].textContent.trim();
+        if (t) texts.push(t);
+      }
+    }
+
+    const num = sf.match(/slide(\d+)/)[1];
+    if (texts.length > 0) {
+      slides.push(`## スライド ${num}\n${texts.join('\n')}`);
+    }
+  }
+
+  if (slides.length === 0) return '（テキストコンテンツが抽出できませんでした。画像のみのスライドの可能性があります）';
+  return slides.join('\n\n');
+}
+
+async function extractDOCX(arrayBuffer) {
+  const zip = await JSZip.loadAsync(arrayBuffer);
+  if (!zip.files['word/document.xml']) return '（document.xmlが見つかりませんでした）';
+
+  const xmlStr = await zip.files['word/document.xml'].async('string');
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xmlStr, 'application/xml');
+
+  // Collect paragraphs: join <w:t> within each <w:p>
+  const wNS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const paragraphs = doc.getElementsByTagNameNS(wNS, 'p');
+  const lines = [];
+
+  for (let i = 0; i < paragraphs.length; i++) {
+    const tNodes = paragraphs[i].getElementsByTagNameNS(wNS, 't');
+    const texts = [];
+    for (let j = 0; j < tNodes.length; j++) {
+      texts.push(tNodes[j].textContent);
+    }
+    const line = texts.join('').trim();
+    if (line) lines.push(line);
+  }
+
+  if (lines.length === 0) return '（テキストコンテンツが抽出できませんでした）';
+  return lines.join('\n');
+}
+
+async function extractXLSX(arrayBuffer, filename) {
+  if (/\.csv$/i.test(filename)) {
+    const decoder = new TextDecoder('utf-8');
+    return decoder.decode(arrayBuffer).slice(0, 8000);
+  }
+
+  const zip = await JSZip.loadAsync(arrayBuffer);
+
+  // Shared strings
+  let sharedStrings = [];
+  if (zip.files['xl/sharedStrings.xml']) {
+    const ssXml = await zip.files['xl/sharedStrings.xml'].async('string');
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(ssXml, 'application/xml');
+    const siNodes = doc.getElementsByTagName('si');
+    for (let i = 0; i < siNodes.length; i++) {
+      const tNodes = siNodes[i].getElementsByTagName('t');
+      const parts = [];
+      for (let j = 0; j < tNodes.length; j++) parts.push(tNodes[j].textContent);
+      sharedStrings.push(parts.join(''));
+    }
+  }
+
+  // First sheet
+  const sheetKey = Object.keys(zip.files).find(n => /^xl\/worksheets\/sheet1\.xml$/.test(n));
+  if (!sheetKey) return '（シートが見つかりませんでした）';
+
+  const sheetXml = await zip.files[sheetKey].async('string');
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(sheetXml, 'application/xml');
+  const rowNodes = doc.getElementsByTagName('row');
+  const rows = [];
+
+  for (let i = 0; i < rowNodes.length && i < 200; i++) {
+    const cellNodes = rowNodes[i].getElementsByTagName('c');
+    const cells = [];
+    for (let j = 0; j < cellNodes.length; j++) {
+      const c = cellNodes[j];
+      const t = c.getAttribute('t');
+      const vNode = c.getElementsByTagName('v')[0];
+      if (!vNode) { cells.push(''); continue; }
+      if (t === 's') {
+        cells.push(sharedStrings[parseInt(vNode.textContent)] || '');
+      } else {
+        cells.push(vNode.textContent);
+      }
+    }
+    if (cells.some(c => c)) rows.push(cells.join('\t'));
+  }
+
+  if (rows.length === 0) return '（データが見つかりませんでした）';
+  return rows.join('\n');
+}
+
+function renderChip(name, idx, icon = '📎') {
+  filePreview.style.display = 'flex';
+  const chip = document.createElement('div');
+  chip.className = 'file-chip';
+  chip.dataset.idx = idx;
+  chip.innerHTML = `<span>${icon} ${name}</span><span class="file-chip-remove" data-idx="${idx}">×</span>`;
+  chip.querySelector('.file-chip-remove').addEventListener('click', () => {
+    pendingFiles[idx] = null;
+    chip.remove();
+    if (filePreview.querySelectorAll('.file-chip').length === 0) {
+      filePreview.style.display = 'none';
+    }
+  });
+  filePreview.appendChild(chip);
+}
+
+// ── drag & drop ──
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', async e => {
+  e.preventDefault();
+  const files = Array.from(e.dataTransfer.files);
+  for (const f of files) await addFile(f);
+});
+
+// Auto-resize textarea
+input.addEventListener('input', () => {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+});
+</script>
+</body>
+</html>
